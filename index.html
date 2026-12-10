@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1f6f5c">
+<title>htetpaing</title>
+<meta name="claude:search" content="A small business tool with a stock list and an invoice maker. You add items with quantity and price, create invoices for customers, and stock goes down automatically when an invoice is saved. Mobile-friendly layout with tabs for Stock, New invoice, History and Settings. Similar to a simple inventory tracker or billing app.">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1f2328;--mute:#6b7280;--line:#e5e2da;--acc:#1f6f5c;--acc-ink:#fff;--warn:#92400e;--warnbg:#fef3c7;--bad:#b91c1c;--badbg:#fee2e2;--ok:#166534;--okbg:#dcfce7}
+@media(prefers-color-scheme:dark){:root{--bg:#16181a;--card:#202326;--ink:#ecebe6;--mute:#9aa0a6;--line:#33373b;--acc:#5fc4a8;--acc-ink:#0b1f19;--warn:#fbbf24;--warnbg:#3a2c0a;--bad:#f87171;--badbg:#3d1616;--ok:#86efac;--okbg:#12301c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding:16px 16px 8px;max-width:720px;margin:0 auto}
+.top h1{margin:0;font-size:22px;letter-spacing:-.01em}
+.top small{color:var(--mute)}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:6px 12px;max-width:720px;margin:0 auto}
+.tabs button{flex:1;border:0;background:transparent;padding:10px 4px;border-radius:10px;font-weight:600;color:var(--mute);cursor:pointer;font-size:14px}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+main{max-width:720px;margin:0 auto;padding:14px 16px 80px}
+</style>
+<header class="top"><h1 id="shopName">Stock and Invoice</h1><small id="mode"></small></header>
+<nav class="tabs" id="tabs">
+  <button data-t="stock">Stock</button>
+  <button data-t="invoice">New invoice</button>
+  <button data-t="history">History</button>
+  <button data-t="settings">Settings</button>
+</nav>
+<main id="view"><p style="color:var(--mute)">Loading…</p></main>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:10px}
+label input,label select,label textarea,.line select{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{background:var(--acc);color:var(--acc-ink);border:0;border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--badbg);color:var(--bad)}
+.btn.big{width:100%;padding:14px;font-size:16px}
+.btn:disabled{opacity:.5;cursor:default}
+.err{color:var(--bad);font-size:14px;min-height:1.2em;margin:6px 0}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;margin-left:6px}
+.b-low{background:var(--warnbg);color:var(--warn)}.b-out{background:var(--badbg);color:var(--bad)}.b-void{background:var(--badbg);color:var(--bad)}
+</style>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:20px}.stat span{font-size:12px;color:var(--mute)}
+.bar{display:flex;gap:8px;margin-bottom:12px}
+.bar input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}
+.rmain{flex:1;min-width:0}.rmain b{word-break:break-word}.rmain small{display:block;color:var(--mute)}
+.qty{display:flex;align-items:center;gap:6px}
+.qty button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:18px;cursor:pointer}
+.qty span{min-width:34px;text-align:center;font-weight:700}
+.empty{text-align:center;color:var(--mute);padding:28px 10px}
+</style>
+
+<style>
+.line{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}
+.line select{margin:0 0 8px}
+.lr{display:grid;grid-template-columns:1fr 1fr auto auto;gap:8px;align-items:end}
+.lr label{margin:0}
+.amt{font-weight:700;text-align:right;padding-bottom:10px;white-space:nowrap}
+.x{border:0;background:transparent;color:var(--mute);font-size:18px;padding:8px;cursor:pointer}
+.stk{font-size:12px;color:var(--mute);margin-top:4px}.stk.bad{color:var(--bad);font-weight:700}
+.tot{display:flex;justify-content:space-between;align-items:center;padding:6px 0}
+.tot.g{font-size:20px;font-weight:800;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
+.tot input{width:120px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-align:right}
+.hrow{display:flex;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px;cursor:pointer;width:100%;text-align:left}
+.hrow small{color:var(--mute);display:block}.hrow.v b,.hrow.v .t{text-decoration:line-through;opacity:.6}
+</style>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.ov[hidden]{display:none}
+.sheet{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px}
+.sheet h2{margin:0 0 12px;font-size:19px}
+.acts{display:flex;gap:8px;align-items:center;margin-top:8px}.sp{flex:1}
+.inv table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px}
+.inv th,.inv td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+.inv th:nth-child(n+2),.inv td:nth-child(n+2){text-align:right}
+.ih{display:flex;justify-content:space-between;gap:10px}.ih small{color:var(--mute)}
+.inv .tt{display:flex;justify-content:space-between;padding:3px 0}
+.inv .tt.g{font-weight:800;font-size:18px}
+.void-tag{color:var(--bad);font-weight:800;margin:6px 0}
+textarea.copybox{width:100%;height:150px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px;font:13px monospace}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+</style>
+<div class="ov" id="modal" hidden><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const r4=n=>Math.round(n*10000)/10000;
+const fmt=n=>(Math.round(n*100)/100).toLocaleString(undefined,{maximumFractionDigits:2});
+const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const invNo=n=>'INV-'+String(n).padStart(4,'0');
+
+let items=[],invoices=[],settings={shop:'My Shop',address:'',phone:'',currency:'MMK'};
+let db=null,uid=null,itemsCol=null,invCol=null,settingsRef=null,loaded=false,loadFailed=false;
+let tab='stock';
+const newDraft=()=>({customer:'',date:'',discount:'',note:'',lines:[{itemId:'',qty:'1',price:''}]});
+let draft=newDraft();
+const money=n=>fmt(n)+' '+settings.currency;
+
+/* ---------- storage ---------- */
+const LS='stock_invoice_app_v1';
+function lsLoad(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){items=j.items||[];invoices=j.invoices||[];Object.assign(settings,j.settings||{})}}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({items,invoices,settings}))}catch(e){}}
+let chain=Promise.resolve();
+function refFor(kind,id){return kind==='item'?itemsCol.doc(id):kind==='inv'?invCol.doc(id):settingsRef}
+function save(kind,obj){
+  if(!db){lsSave();return Promise.resolve()}
+  const body=JSON.parse(JSON.stringify(obj));
+  chain=chain.then(()=>refFor(kind,obj&&obj.id).set(body)).catch(()=>toast('Could not save. Check your connection.'));
+  return chain;
+}
+function removeDoc(kind,id){
+  if(!db){lsSave();return Promise.resolve()}
+  chain=chain.then(()=>refFor(kind,id).delete()).catch(()=>toast('Could not delete. Check your connection.'));
+  return chain;
+}
+
+/* ---------- invoice logic ---------- */
+function planInvoice(d,list){
+  const lines=[],need={};
+  for(const l of d.lines){
+    if(!l.itemId)continue;
+    const it=list.find(x=>x.id===l.itemId),q=num(l.qty);
+    if(!it)return{error:'An item on this invoice no longer exists.'};
+    if(q<=0)return{error:'Enter a quantity above 0 for '+it.name+'.'};
+    need[it.id]=r4((need[it.id]||0)+q);
+    if(need[it.id]>it.qty)return{error:'Not enough '+it.name+' in stock (have '+fmt(it.qty)+', need '+fmt(need[it.id])+').'};
+    lines.push({itemId:it.id,name:it.name,qty:q,price:l.price===''?it.price:num(l.price)});
+  }
+  if(!lines.length)return{error:'Choose at least one item.'};
+  const sub=lines.reduce((s,l)=>s+l.qty*l.price,0);
+  const disc=Math.min(Math.max(num(d.discount),0),sub);
+  return{lines,sub,disc,total:sub-disc,need};
+}
+async function createInvoice(){
+  if(!loaded)return;
+  const p=planInvoice(draft,items);
+  if(p.error){$('#inv-err').textContent=p.error;return}
+  const no=invoices.reduce((m,i)=>Math.max(m,i.no||0),0)+1;
+  const inv={id:newId('v'),no,date:draft.date||today(),customer:draft.customer.trim(),lines:p.lines,discount:p.disc,total:p.total,note:draft.note.trim(),voided:false,createdAt:new Date().toISOString()};
+  invoices.unshift(inv);
+  await save('inv',inv);
+  for(const id in p.need){const it=items.find(x=>x.id===id);it.qty=r4(it.qty-p.need[id]);await save('item',it)}
+  draft=newDraft();
+  render();
+  showInvoice(inv.id,true);
+}
+async function voidInvoice(id){
+  const inv=invoices.find(x=>x.id===id);
+  if(!inv||inv.voided)return;
+  inv.voided=true;
+  await save('inv',inv);
+  for(const l of inv.lines){const it=items.find(x=>x.id===l.itemId);if(it){it.qty=r4(it.qty+l.qty);await save('item',it)}}
+  closeModal();render();toast('Invoice voided and stock returned');
+}
+
+/* ---------- modal + toast ---------- */
+function openModal(html){$('#sheet').innerHTML=html;$('#modal').hidden=false}
+function closeModal(){$('#modal').hidden=true;$('#sheet').innerHTML=''}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+
+/* ---------- stock tab ---------- */
+function renderStock(){
+  $('#view').innerHTML=`<div class="stats" id="stats"></div>
+  <div class="bar"><input id="q" type="search" placeholder="Search items"><button class="btn" id="add">+ Add item</button></div>
+  <div id="list"></div>`;
+  $('#q').addEventListener('input',renderList);
+  $('#add').addEventListener('click',()=>itemForm());
+  $('#list').addEventListener('click',async e=>{
+    const b=e.target.closest('button[data-a]');if(!b)return;
+    const id=b.closest('.row').dataset.id,it=items.find(x=>x.id===id);if(!it)return;
+    if(b.dataset.a==='edit')return itemForm(id);
+    it.qty=r4(Math.max(0,it.qty+(b.dataset.a==='inc'?1:-1)));
+    renderList();updateStats();await save('item',it);
+  });
+  renderList();updateStats();
+}
+function updateStats(){
+  const el=$('#stats');if(!el)return;
+  const units=items.reduce((s,i)=>s+i.qty,0),val=items.reduce((s,i)=>s+i.qty*i.price,0),low=items.filter(i=>i.qty<=i.low).length;
+  el.innerHTML=`<div class="stat"><b>${fmt(items.length)}</b><span>Items</span></div><div class="stat"><b>${fmt(units)}</b><span>Units in stock</span></div><div class="stat"><b>${esc(money(val))}</b><span>Stock value</span></div><div class="stat"><b>${fmt(low)}</b><span>Low or out of stock</span></div>`;
+}
+function renderList(){
+  const el=$('#list');if(!el)return;
+  const q=(($('#q')||{}).value||'').toLowerCase().trim();
+  const rows=items.filter(i=>!q||(i.name+' '+(i.sku||'')).toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  if(!rows.length){el.innerHTML=`<div class="empty">${items.length?'No items match your search.':'No items yet. Tap “+ Add item” to start your stock list.'}</div>`;return}
+  el.innerHTML=rows.map(i=>{
+    const badge=i.qty<=0?'<span class="badge b-out">Out</span>':i.qty<=i.low?'<span class="badge b-low">Low</span>':'';
+    return`<div class="row" data-id="${esc(i.id)}"><div class="rmain"><b>${esc(i.name)}</b>${badge}<small>${i.sku?esc(i.sku)+' · ':''}${esc(money(i.price))}</small></div>
+    <div class="qty"><button data-a="dec" aria-label="Remove one">−</button><span>${fmt(i.qty)}</span><button data-a="inc" aria-label="Add one">+</button></div>
+    <button class="btn ghost" data-a="edit">Edit</button></div>`}).join('');
+}
+function itemForm(id){
+  if(!loaded)return;
+  const it=id?items.find(x=>x.id===id):{name:'',sku:'',qty:'',price:'',low:5};
+  openModal(`<h2>${id?'Edit item':'Add item'}</h2>
+  <label>Name<input id="f-name" value="${esc(it.name)}"></label>
+  <label>Code or SKU (optional)<input id="f-sku" value="${esc(it.sku||'')}"></label>
+  <div class="two"><label>In stock<input id="f-qty" type="number" inputmode="decimal" min="0" step="any" value="${esc(it.qty)}"></label>
+  <label>Price (${esc(settings.currency)})<input id="f-price" type="number" inputmode="decimal" min="0" step="any" value="${esc(it.price)}"></label></div>
+  <label>Warn when stock is at or below<input id="f-low" type="number" inputmode="decimal" min="0" step="any" value="${esc(it.low)}"></label>
+  <p class="err" id="f-err"></p>
+  <div class="acts">${id?'<button class="btn danger" id="f-del">Delete</button>':''}<span class="sp"></span><button class="btn ghost" id="f-cancel">Cancel</button><button class="btn" id="f-save">Save</button></div>`);
+  $('#f-cancel').onclick=closeModal;
+  $('#f-save').onclick=async()=>{
+    const name=$('#f-name').value.trim();
+    if(!name){$('#f-err').textContent='Enter a name.';return}
+    const qty=num($('#f-qty').value),price=num($('#f-price').value),low=num($('#f-low').value);
+    if(qty<0||price<0||low<0){$('#f-err').textContent='Numbers cannot be negative.';return}
+    const rec=id?it:{id:newId('i')};
+    Object.assign(rec,{name,sku:$('#f-sku').value.trim(),qty:r4(qty),price,low});
+    if(!id)items.push(rec);
+    closeModal();renderList();updateStats();await save('item',rec);
+  };
+  if(id)$('#f-del').onclick=()=>{
+    openModal(`<h2>Delete “${esc(it.name)}”?</h2><p style="color:var(--mute)">Past invoices keep their lines. This only removes the item from your stock list.</p>
+    <div class="acts"><span class="sp"></span><button class="btn ghost" id="d-no">Cancel</button><button class="btn danger" id="d-yes">Delete</button></div>`);
+    $('#d-no').onclick=closeModal;
+    $('#d-yes').onclick=async()=>{items=items.filter(x=>x.id!==id);closeModal();renderList();updateStats();await removeDoc('item',id)};
+  };
+}
+
+/* ---------- invoice tab ---------- */
+function renderInvoice(){
+  if(!items.length){
+    $('#view').innerHTML=`<div class="empty">Add items to your stock list first, then you can make invoices.<br><br><button class="btn" id="go">Go to Stock</button></div>`;
+    $('#go').onclick=()=>{tab='stock';render()};return;
+  }
+  $('#view').innerHTML=`<div class="card">
+    <label>Customer<input id="c-name" placeholder="Customer name (optional)" value="${esc(draft.customer)}"></label>
+    <label>Date<input id="c-date" type="date" value="${esc(draft.date)}"><span class="stk">Leave empty to use today’s date.</span></label></div>
+  <div id="lines"></div>
+  <button class="btn ghost" id="addline" style="margin-bottom:12px">+ Add line</button>
+  <div class="card">
+    <div class="tot"><span>Subtotal</span><b id="t-sub"></b></div>
+    <div class="tot"><span>Discount</span><input id="t-disc" type="number" inputmode="decimal" min="0" step="any" value="${esc(draft.discount)}" placeholder="0"></div>
+    <div class="tot g"><span>Total</span><span id="t-tot"></span></div>
+  </div>
+  <label>Note (optional)<textarea id="c-note" rows="2">${esc(draft.note)}</textarea></label>
+  <p class="err" id="inv-err"></p>
+  <button class="btn big" id="create">Create invoice and update stock</button>`;
+  $('#c-name').oninput=e=>draft.customer=e.target.value;
+  $('#c-date').oninput=e=>draft.date=e.target.value;
+  $('#c-note').oninput=e=>draft.note=e.target.value;
+  $('#t-disc').oninput=e=>{draft.discount=e.target.value;updateTotals()};
+  $('#addline').onclick=()=>{draft.lines.push({itemId:'',qty:'1',price:''});renderLines()};
+  $('#create').onclick=createInvoice;
+  const L=$('#lines');
+  L.addEventListener('input',e=>{
+    const ln=e.target.closest('.line');if(!ln||!e.target.dataset.f||e.target.tagName==='SELECT')return;
+    draft.lines[+ln.dataset.i][e.target.dataset.f]=e.target.value;updateTotals();
+  });
+  L.addEventListener('change',e=>{
+    if(e.target.tagName!=='SELECT')return;
+    const l=draft.lines[+e.target.closest('.line').dataset.i],it=items.find(x=>x.id===e.target.value);
+    l.itemId=e.target.value;l.price=it?String(it.price):'';if(!l.qty)l.qty='1';
+    renderLines();
+  });
+  L.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-a="rm"]');if(!b)return;
+    draft.lines.splice(+b.closest('.line').dataset.i,1);
+    if(!draft.lines.length)draft.lines.push({itemId:'',qty:'1',price:''});
+    renderLines();
+  });
+  renderLines();
+}
+function renderLines(){
+  $('#lines').innerHTML=draft.lines.map((l,i)=>`<div class="line" data-i="${i}">
+    <select data-f="itemId"><option value="">Choose item…</option>${items.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(it=>`<option value="${esc(it.id)}"${l.itemId===it.id?' selected':''}${it.qty<=0&&l.itemId!==it.id?' disabled':''}>${esc(it.name)} (${fmt(it.qty)} left)</option>`).join('')}</select>
+    <div class="lr"><label>Qty<input data-f="qty" type="number" inputmode="decimal" min="0" step="any" value="${esc(l.qty)}"></label>
+    <label>Price<input data-f="price" type="number" inputmode="decimal" min="0" step="any" value="${esc(l.price)}"></label>
+    <div class="amt"></div><button class="x" data-a="rm" aria-label="Remove line">✕</button></div>
+    <div class="stk"></div></div>`).join('');
+  updateTotals();
+}
+function updateTotals(){
+  let sub=0;const need={};
+  document.querySelectorAll('#lines .line').forEach(el=>{
+    const l=draft.lines[+el.dataset.i],it=items.find(x=>x.id===l.itemId);
+    const q=num(l.qty),p=l.price===''&&it?it.price:num(l.price),a=it?q*p:0;sub+=a;
+    el.querySelector('.amt').textContent=it?fmt(a):'';
+    const s=el.querySelector('.stk');
+    if(!it){s.textContent='';s.className='stk';return}
+    need[it.id]=(need[it.id]||0)+q;
+    const over=need[it.id]>it.qty;
+    s.textContent=over?'Only '+fmt(it.qty)+' in stock':fmt(it.qty)+' in stock';
+    s.className='stk'+(over?' bad':'');
+  });
+  const disc=Math.min(Math.max(num(draft.discount),0),sub);
+  $('#t-sub').textContent=money(sub);$('#t-tot').textContent=money(sub-disc);
+}
+
+/* ---------- history tab ---------- */
+function renderHistory(){
+  if(!invoices.length){$('#view').innerHTML='<div class="empty">No invoices yet.</div>';return}
+  $('#view').innerHTML=invoices.slice().sort((a,b)=>b.no-a.no).map(v=>`<button class="hrow${v.voided?' v':''}" data-id="${esc(v.id)}">
+    <span><b>${invNo(v.no)}</b>${v.voided?'<span class="badge b-void">Voided</span>':''}<small>${esc(v.customer||'No customer name')} · ${esc(v.date)}</small></span><b class="t">${esc(money(v.total))}</b></button>`).join('');
+  document.querySelectorAll('.hrow').forEach(b=>b.onclick=()=>showInvoice(b.dataset.id));
+}
+function invoiceHTML(v){
+  return`<div class="inv"><div class="ih"><div><b>${esc(settings.shop)}</b><small><br>${esc(settings.address)}<br>${esc(settings.phone)}</small></div>
+  <div style="text-align:right"><b>INVOICE</b><br>${invNo(v.no)}<br><small>${esc(v.date)}</small></div></div>
+  ${v.voided?'<div class="void-tag">VOIDED</div>':''}
+  <p style="margin:10px 0 0"><small style="color:var(--mute)">Bill to</small><br><b>${esc(v.customer||'—')}</b></p>
+  <table><tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr>${v.lines.map(l=>`<tr><td>${esc(l.name)}</td><td>${fmt(l.qty)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty*l.price)}</td></tr>`).join('')}</table>
+  ${v.discount>0?`<div class="tt"><span>Discount</span><span>−${esc(money(v.discount))}</span></div>`:''}
+  <div class="tt g"><span>Total</span><span>${esc(money(v.total))}</span></div>
+  ${v.note?`<p style="color:var(--mute);font-size:14px">${esc(v.note)}</p>`:''}</div>`;
+}
+function invoiceText(v){
+  const w=[settings.shop,settings.address,settings.phone].filter(Boolean).join('\n');
+  return w+'\n\nINVOICE '+invNo(v.no)+'\nDate: '+v.date+(v.customer?'\nBill to: '+v.customer:'')+'\n\n'+
+    v.lines.map(l=>l.name+'  '+fmt(l.qty)+' x '+fmt(l.price)+' = '+fmt(l.qty*l.price)).join('\n')+
+    (v.discount>0?'\nDiscount: -'+fmt(v.discount):'')+'\nTOTAL: '+money(v.total)+(v.note?'\n\n'+v.note:'');
+}
+function invoiceCanvas(v){
+  const W=800,pad=40,rowH=34,S=2;
+  const rows=v.lines.length,extra=(v.discount>0?1:0)+(v.note?2:0);
+  const H=pad*2+190+rowH*(rows+1)+70+extra*30+(v.voided?40:0);
+  const c=document.createElement('canvas');c.width=W*S;c.height=H*S;
+  const g=c.getContext('2d');g.scale(S,S);
+  const F='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);
+  g.fillStyle='#1f2328';g.textBaseline='alphabetic';
+  let y=pad+24;
+  g.font='bold 26px '+F;g.textAlign='left';g.fillText(settings.shop,pad,y);
+  g.textAlign='right';g.fillText('INVOICE',W-pad,y);
+  g.font='15px '+F;g.fillStyle='#6b7280';
+  g.textAlign='left';let y2=y+24;
+  [settings.address,settings.phone].filter(Boolean).forEach(t=>{g.fillText(t,pad,y2);y2+=22});
+  g.textAlign='right';g.fillText(invNo(v.no),W-pad,y+24);g.fillText(v.date,W-pad,y+46);
+  y=Math.max(y2,y+60)+14;
+  g.textAlign='left';g.fillText('Bill to',pad,y);
+  g.fillStyle='#1f2328';g.font='bold 18px '+F;g.fillText(v.customer||'-',pad,y+24);
+  y+=52;
+  if(v.voided){g.fillStyle='#b91c1c';g.font='bold 20px '+F;g.fillText('VOIDED',pad,y);y+=34}
+  const cx=[pad,W-pad-300,W-pad-170,W-pad];
+  g.font='bold 15px '+F;g.fillStyle='#6b7280';
+  g.textAlign='left';g.fillText('Item',cx[0],y);
+  g.textAlign='right';g.fillText('Qty',cx[1]+60,y);g.fillText('Price',cx[2]+70,y);g.fillText('Amount',cx[3],y);
+  g.strokeStyle='#e5e2da';g.lineWidth=1;g.beginPath();g.moveTo(pad,y+10);g.lineTo(W-pad,y+10);g.stroke();
+  y+=rowH;g.font='16px '+F;g.fillStyle='#1f2328';
+  v.lines.forEach(l=>{
+    let n=l.name;while(n.length>2&&g.measureText(n).width>W-pad*2-330)n=n.slice(0,-1);
+    if(n!==l.name)n+='…';
+    g.textAlign='left';g.fillText(n,cx[0],y);
+    g.textAlign='right';g.fillText(fmt(l.qty),cx[1]+60,y);g.fillText(fmt(l.price),cx[2]+70,y);g.fillText(fmt(l.qty*l.price),cx[3],y);
+    g.beginPath();g.moveTo(pad,y+12);g.lineTo(W-pad,y+12);g.stroke();y+=rowH;
+  });
+  y+=6;
+  if(v.discount>0){g.font='16px '+F;g.textAlign='left';g.fillText('Discount',cx[2]-40,y);g.textAlign='right';g.fillText('-'+money(v.discount),cx[3],y);y+=34}
+  g.font='bold 22px '+F;g.textAlign='left';g.fillText('Total',cx[2]-40,y+4);g.textAlign='right';g.fillText(money(v.total),cx[3],y+4);y+=44;
+  if(v.note){g.font='15px '+F;g.fillStyle='#6b7280';g.textAlign='left';g.fillText(v.note.slice(0,90),pad,y)}
+  return c;
+}
+function invoicePNG(v){const c=invoiceCanvas(v);return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('png')),'image/png'))}
+function invoicePDF(v){
+  const c=invoiceCanvas(v),J=window.jspdf&&window.jspdf.jsPDF;
+  if(!J)throw new Error('pdf');
+  const doc=new J({unit:'pt',format:'a4'}),pw=doc.internal.pageSize.getWidth(),m=30,w=pw-m*2,h=w*c.height/c.width;
+  doc.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',m,m,w,h);
+  return doc.output('blob');
+}
+let dl=null;
+function showInvoice(id,fresh){
+  const v=invoices.find(x=>x.id===id);if(!v)return;
+  openModal(`${fresh?'<p style="color:var(--ok);font-weight:700;margin:0 0 8px">Invoice created. Stock updated.</p>':''}${invoiceHTML(v)}
+  <div id="cp"></div>
+  <div class="acts" style="flex-wrap:wrap"><button class="btn" id="v-save" hidden>Save as photo</button><button class="btn" id="v-pdf" hidden>Save as PDF</button><button class="btn ghost" id="v-copy">Copy text</button></div>
+  <div class="acts">${v.voided?'':'<button class="btn danger" id="v-void">Void</button>'}<span class="sp"></span><button class="btn ghost" id="v-close">Close</button></div>`);
+  $('#v-close').onclick=closeModal;
+  if(dl){
+    const doSave=(btn,ext,make)=>{
+      btn.hidden=false;
+      btn.onclick=async()=>{
+        try{
+          const blob=await make();
+          await dl.save({filename:invNo(v.no)+'.'+ext,data:blob});
+          toast('Invoice saved');
+        }catch(e){
+          const c=e&&e.code;
+          if(c==='declined')return;
+          toast(c==='host_unavailable'?'Saving is not supported here. Use Copy text instead.':'Could not save the '+(ext==='pdf'?'PDF':'photo')+'.');
+        }
+      };
+    };
+    doSave($('#v-save'),'png',()=>invoicePNG(v));
+    if(window.jspdf)doSave($('#v-pdf'),'pdf',()=>invoicePDF(v));
+  }
+  $('#v-copy').onclick=async()=>{
+    const t=invoiceText(v);
+    try{await navigator.clipboard.writeText(t);toast('Copied')}
+    catch(e){$('#cp').innerHTML='<textarea class="copybox" readonly></textarea>';const ta=$('#cp textarea');ta.value=t;ta.focus();ta.select()}
+  };
+  if(!v.voided)$('#v-void').onclick=()=>{
+    openModal(`<h2>Void ${invNo(v.no)}?</h2><p style="color:var(--mute)">The items on this invoice will be added back to your stock.</p>
+    <div class="acts"><span class="sp"></span><button class="btn ghost" id="x-no">Cancel</button><button class="btn danger" id="x-yes">Void and restock</button></div>`);
+    $('#x-no').onclick=()=>showInvoice(id);
+    $('#x-yes').onclick=()=>voidInvoice(id);
+  };
+}
+
+/* ---------- settings tab ---------- */
+function renderSettings(){
+  $('#view').innerHTML=`<div class="card">
+  <label>Shop name<input id="s-shop" value="${esc(settings.shop)}"></label>
+  <label>Address (shown on invoices)<input id="s-addr" value="${esc(settings.address)}"></label>
+  <label>Phone (shown on invoices)<input id="s-phone" value="${esc(settings.phone)}"></label>
+  <label>Currency label<input id="s-cur" value="${esc(settings.currency)}" placeholder="MMK, USD, Ks…"></label>
+  <button class="btn" id="s-save">Save settings</button></div>
+  <p style="color:var(--mute);font-size:14px">${db?'Your stock and invoices are saved to your Claude account and stay private to you.':'Your data is saved in this browser only. It may be lost if you clear browser data or switch device.'}</p>`;
+  $('#s-save').onclick=async()=>{
+    if(!loaded)return;
+    settings.shop=$('#s-shop').value.trim()||'My Shop';settings.address=$('#s-addr').value.trim();settings.phone=$('#s-phone').value.trim();settings.currency=$('#s-cur').value.trim()||'MMK';
+    render();toast('Settings saved');await save('settings',settings);
+  };
+}
+
+/* ---------- shell ---------- */
+function render(){
+  $('#shopName').textContent=settings.shop||'Stock and Invoice';
+  $('#mode').textContent=loaded?(db?'Saved to your Claude account':'Saved on this device only'):'';
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  if(!loaded){$('#view').innerHTML=loadFailed?'<div class="empty">Could not load your saved data. Please reopen the page and try again.</div>':'<p style="color:var(--mute)">Loading…</p>';return}
+  ({stock:renderStock,invoice:renderInvoice,history:renderHistory,settings:renderSettings})[tab]();
+}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+
+async function init(){
+  render();
+  const slow=setTimeout(()=>{if(!loaded&&!loadFailed){const v=$('#view');if(v)v.innerHTML='<p style="color:var(--mute)">Still loading. This is taking longer than usual…</p>'}},10000);
+  if(db){
+    try{
+      const base=db.doc('data/users/'+uid+'/profile');
+      itemsCol=base.collection('items');invCol=base.collection('invoices');settingsRef=db.doc('data/users/'+uid+'/settings');
+      const [a,b,c]=await Promise.all([itemsCol.get(),invCol.get(),settingsRef.get()]);
+      items=a.docs.map(d=>({...d.data()}));
+      invoices=b.docs.map(d=>({...d.data()}));
+      if(c.exists)Object.assign(settings,c.data());
+    }catch(e){loadFailed=true}
+  }else lsLoad();
+  clearTimeout(slow);
+  loaded=!loadFailed;
+  render();
+  try{if(window.claude&&window.claude.use)dl=await window.claude.use('downloads')}catch(e){dl=null}
+  if(!dl)dl={save:({filename,data})=>new Promise((res,rej)=>{try{
+    const b=data instanceof Blob?data:new Blob([data]),u=URL.createObjectURL(b),a=document.createElement('a');
+    a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),30000);res({status:'saved'})}catch(e){rej(e)}})};
+}
+init();
+</script>
+</body>
+</html>
